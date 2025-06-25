@@ -18,4 +18,6 @@ type IApp interface {
 
 type IServiceContainer interface {
 	GetKafkaService() IKafkaService
+	GetLoginAppEventConsumer() IKafkaConsumer
+	GetOryClient() IOryClient
 }

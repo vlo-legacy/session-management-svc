@@ -16,19 +16,22 @@ type ServerApp struct {
 	logger           *logrus.Logger
 	logrusEntry      *logrus.Entry
 	exePath          string
-	serviceContainer common_interface.IServiceContainer
 	ctx              context.Context
+	serviceContainer common_interface.IServiceContainer
 }
 
 func RunServerApp(log *logrus.Logger) (err error) {
 	_ = godotenv.Load(".env")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 
 	app := &ServerApp{
 		cfg: &common_config.AppConfig{
 			HTTPPort: "4437",
 		},
 		logger: log,
-		ctx:    context.Background(),
+		ctx:    ctx,
 	}
 
 	app.exePath, err = os.Executable()
@@ -41,15 +44,18 @@ func RunServerApp(log *logrus.Logger) (err error) {
 
 	app.InitServiceContainer()
 
+	app.StartBackgroundService()
+
 	return app.StartServer()
 }
 
 func (app *ServerApp) InitServiceContainer() {
 	app.serviceContainer = app.NewServiceContainer()
+	app.logger.Info("Service container initialized successfully")
 }
 
 func (app *ServerApp) StartServer() error {
-	return app.RunHTTPServer(context.Background(), app.cfg.HTTPPort)
+	return app.RunHTTPServer(app.ctx, app.cfg.HTTPPort)
 }
 
 func (app *ServerApp) GetContext() context.Context {
@@ -60,20 +66,25 @@ func (app *ServerApp) GetConfig() *common_config.AppConfig {
 	return app.cfg
 }
 
-func (app *ServerApp) GetServiceContainer() common_interface.IServiceContainer {
-	return app.serviceContainer
-}
-
 func (app *ServerApp) GetLogger() *logrus.Logger {
 	return app.logger
+}
+
+func (app *ServerApp) GetServiceContainer() common_interface.IServiceContainer {
+	return app.serviceContainer
 }
 
 func (app *ServerApp) LoadConfig() {
 	// Load configuration from environment variables or other sources
 	kafkaBrokers := os.Getenv("KAFKA_BROKERS")
 	if kafkaBrokers == "" {
-		logrus.Fatal("KAFKA_BROKERS environment variable is not set")
+		app.logger.Fatal("KAFKA_BROKERS environment variable is not set")
 	}
+	if oryKratosAdminUrl := os.Getenv("ORY_KRATOS_ADMIN_URL"); oryKratosAdminUrl == "" {
+		app.logger.Fatal("ORY_KRATOS_ADMIN_URL environment variable is not set")
+	}
+
+	app.cfg.ORYKratosAdminURL = os.Getenv("ORY_KRATOS_ADMIN_URL")
 	app.cfg.KafkaBrokers = strings.Split(kafkaBrokers, ",")
 	app.cfg.HTTPPort = os.Getenv("HTTP_PORT")
 	if app.cfg.HTTPPort == "" {

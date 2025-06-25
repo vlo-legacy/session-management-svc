@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"server/internal/server/controller"
 	"strings"
 )
 
@@ -77,9 +76,4 @@ func (app *ServerApp) RunHTTPServer(ctx context.Context, port string) error {
 }
 
 func (app *ServerApp) RegisterControllers(mux *http.ServeMux) {
-	testController := controller.NewTestController(app)
-	testController.RegisterRoutes(mux)
-
-	actionController := controller.NewActionController(app)
-	actionController.RegisterRoutes(mux)
 }

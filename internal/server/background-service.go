@@ -1,8 +1,24 @@
 package server
 
+import common_constant "server/internal/server/common"
+
 func (app *ServerApp) StartBackgroundService() {
 	app.logger.Info("Starting background services...")
 
-	// Initialize background services if needed
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				app.logger.Errorf("LoginAppEventConsumer panic recovered: %v", r)
+			}
+		}()
+
+		err := app.serviceContainer.GetLoginAppEventConsumer().StartConsuming(
+			common_constant.KAFKA_TOPIC_LOGIN_APP_ACTION,
+			common_constant.KAFKA_CONSUMER_GROUP_LOGIN_APP_ACTION,
+		)
+		if err != nil {
+			app.logger.Errorf("LoginAppEventConsumer error: %v", err)
+		}
+	}()
 
 }

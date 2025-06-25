@@ -44,25 +44,3 @@ func (k *KafkaService) WriteMessage(message string, topic string) error {
 	}
 	return nil
 }
-
-func (k *KafkaService) ReadMessages(topic string, groupID string) {
-	reader := kafka.NewReader(kafka.ReaderConfig{
-		Brokers:     k.Brokers,
-		Topic:       topic,
-		GroupID:     groupID,
-		StartOffset: kafka.LastOffset,
-		MinBytes:    1e3,  // 1KB
-		MaxBytes:    10e6, // 10MB
-	})
-
-	defer reader.Close()
-
-	for {
-		msg, err := reader.ReadMessage(k.ctx)
-		if err != nil {
-			k.logger.Printf("Error reading message: %v\n", err)
-			continue
-		}
-		k.logger.Printf("🔔 Received message: key=%s value=%s\n", string(msg.Key), string(msg.Value))
-	}
-}
