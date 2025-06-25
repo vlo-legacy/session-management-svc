@@ -14,5 +14,5 @@ const (
 	KAFKA_TOPIC_LOGIN_APP_ACTION = "app.login.events"
 
 	//Kafka consumer group IDs
-	KAFKA_CONSUMER_GROUP_LOGIN_APP_ACTION = "login_app_action.consumer_group" // Ensure this is unique across your application
+	KAFKA_CONSUMER_GROUP_LOGIN_APP_ACTION = "vlo_analysis.app.login.events"
 )
