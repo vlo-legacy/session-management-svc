@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 )
 
 func (app *ServerApp) RunHTTPServer(ctx context.Context, port string) error {
@@ -20,15 +19,15 @@ func (app *ServerApp) RunHTTPServer(ctx context.Context, port string) error {
 	})
 
 	//add prefix to all routes
-	prefix := "/analysis"
-	prefixedHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, prefix) {
-			r.URL.Path = r.URL.Path[len(prefix):]
-			loggedMux.ServeHTTP(w, r)
-		} else {
-			http.NotFound(w, r)
-		}
-	})
+	// prefix := "/analysis"
+	// prefixedHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	// 	if strings.HasPrefix(r.URL.Path, prefix) {
+	// 		r.URL.Path = r.URL.Path[len(prefix):]
+	// 		loggedMux.ServeHTTP(w, r)
+	// 	} else {
+	// 		http.NotFound(w, r)
+	// 	}
+	// })
 
 	// Recovery middleware to handle panics, wraps the logging middleware
 	recoveryMux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -39,7 +38,7 @@ func (app *ServerApp) RunHTTPServer(ctx context.Context, port string) error {
 				w.Write([]byte("Internal Server Error"))
 			}
 		}()
-		prefixedHandler.ServeHTTP(w, r)
+		loggedMux.ServeHTTP(w, r)
 	})
 
 	server := &http.Server{

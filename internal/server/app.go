@@ -51,6 +51,10 @@ func RunServerApp(log *logrus.Logger) (err error) {
 
 func (app *ServerApp) InitServiceContainer() {
 	app.serviceContainer = app.NewServiceContainer()
+	if app.serviceContainer == nil {
+		app.logger.Fatal("Failed to initialize service container")
+		return
+	}
 	app.logger.Info("Service container initialized successfully")
 }
 
