@@ -89,9 +89,13 @@ func (app *ServerApp) LoadConfig() {
 	}
 
 	app.cfg.ORYKratosAdminURL = os.Getenv("ORY_KRATOS_ADMIN_URL")
+	app.cfg.SpanSessionExpand = os.Getenv("SPAN_SESSION_EXPAND")
 	app.cfg.KafkaBrokers = strings.Split(kafkaBrokers, ",")
 	app.cfg.HTTPPort = os.Getenv("HTTP_PORT")
 	if app.cfg.HTTPPort == "" {
 		app.cfg.HTTPPort = "4437"
+	}
+	if app.cfg.SpanSessionExpand == "" {
+		app.cfg.SpanSessionExpand = "24h"
 	}
 }

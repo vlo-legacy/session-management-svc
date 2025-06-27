@@ -4,4 +4,5 @@ type AppConfig struct {
 	HTTPPort          string
 	KafkaBrokers      []string
 	ORYKratosAdminURL string
+	SpanSessionExpand string
 }

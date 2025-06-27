@@ -8,6 +8,7 @@ import (
 
 type IOryClient interface {
 	GetAPIClient() *client.APIClient // Assuming client is the Ory client package
+	ExtendSessionCustom(sessionId string) error
 }
 
 type IRedisClient interface {

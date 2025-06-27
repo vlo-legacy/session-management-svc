@@ -1,6 +1,10 @@
 package ory_client
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
 	common_config "server/internal/server/common/config"
 	common_interface "server/internal/server/common/interface"
 
@@ -31,4 +35,37 @@ func NewOryClient(app common_interface.IApp) *OryClient {
 
 func (c *OryClient) GetAPIClient() *client.APIClient {
 	return c.apiClient
+}
+
+func (c *OryClient) ExtendSessionCustom(sessionId string) error {
+	url := fmt.Sprintf("%s/admin/sessions/%s/extend-custom", c.appConfig.ORYKratosAdminURL, sessionId)
+	reqBody := map[string]string{
+		"extend_by": c.appConfig.SpanSessionExpand,
+	}
+
+	jsonBody, err := json.Marshal(reqBody)
+	if err != nil {
+		return err
+	}
+
+	req, err := http.NewRequest("PATCH", url, bytes.NewBuffer(jsonBody))
+	if err != nil {
+		return err
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+
+	httpClient := &http.Client{}
+	resp, err := httpClient.Do(req)
+
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("failed to expand session: %s", resp.Status)
+	}
+
+	return nil
 }

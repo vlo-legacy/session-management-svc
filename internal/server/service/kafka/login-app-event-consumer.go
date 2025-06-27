@@ -114,20 +114,17 @@ func (c *LoginAppEventConsumer) handler(msg kafka.Message) {
 		return
 	}
 
-	resp, r, err := c.app.GetServiceContainer().GetOryClient().GetAPIClient().IdentityAPI.ExtendSession(c.ctx, launchAppActionDTO.SessionId).Execute()
+	oryClient := c.app.GetServiceContainer().GetOryClient()
+	// resp, r, err := c.oryClient.GetAPIClient().IdentityAPI.ExtendSession(c.ctx, launchAppActionDTO.SessionId).Execute()
+	err := oryClient.ExtendSessionCustom(launchAppActionDTO.SessionId)
 	if err != nil {
 		c.logger.WithFields(logrus.Fields{
 			"sessionId": launchAppActionDTO.SessionId,
 			"error":     err.Error(),
-		}).Errorf("Error when calling IdentityAPI.ExtendSession")
-
-		if r != nil {
-			c.logger.Debugf("Full HTTP response: %v", r)
-		}
+		}).Errorf("Error when calling ExpandSessionCustom: %v", err)
 		return
 	}
+
 	// response from `ExtendSession`: Session
-	c.logger.WithFields(logrus.Fields{
-		"sessionId": launchAppActionDTO.SessionId,
-	}).Infof("Session extended successfully: %v", resp)
+	c.logger.Infof("Session extended successfully: %v", launchAppActionDTO.SessionId)
 }
