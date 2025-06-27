@@ -3,7 +3,7 @@ package server
 import (
 	common_interface "server/internal/server/common/interface"
 	"server/internal/server/service/kafka"
-	ory_client "server/internal/server/service/kafka/ory-client"
+	ory_client "server/internal/server/service/ory-client"
 	"sync"
 )
 
