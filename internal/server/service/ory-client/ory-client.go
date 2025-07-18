@@ -46,12 +46,6 @@ func (c *OryClient) ExtendSessionCustom(sessionId string) error {
 		"extend_by": c.appConfig.SpanSessionExpand,
 	}
 
-	c.logger.WithFields(logrus.Fields{
-		"method": "PATCH",
-		"url":    url,
-		"body":   reqBody,
-	}).Info("Extending session")
-
 	jsonBody, err := json.Marshal(reqBody)
 	if err != nil {
 		return err
