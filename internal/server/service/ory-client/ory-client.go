@@ -9,12 +9,14 @@ import (
 	common_interface "server/internal/server/common/interface"
 
 	client "github.com/ory/client-go"
+	"github.com/sirupsen/logrus"
 )
 
 type OryClient struct {
 	appConfig           *common_config.AppConfig
 	clientConfiguration *client.Configuration
 	apiClient           *client.APIClient
+	logger              *logrus.Logger
 }
 
 func NewOryClient(app common_interface.IApp) *OryClient {
@@ -30,6 +32,7 @@ func NewOryClient(app common_interface.IApp) *OryClient {
 		appConfig:           appConfig,
 		clientConfiguration: configuration,
 		apiClient:           client.NewAPIClient(configuration),
+		logger:              app.GetLogger(),
 	}
 }
 
@@ -42,6 +45,12 @@ func (c *OryClient) ExtendSessionCustom(sessionId string) error {
 	reqBody := map[string]string{
 		"extend_by": c.appConfig.SpanSessionExpand,
 	}
+
+	c.logger.WithFields(logrus.Fields{
+		"method": "PATCH",
+		"url":    url,
+		"body":   reqBody,
+	}).Info("Extending session")
 
 	jsonBody, err := json.Marshal(reqBody)
 	if err != nil {
