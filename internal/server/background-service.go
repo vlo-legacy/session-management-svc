@@ -15,7 +15,6 @@ func (app *ServerApp) StartBackgroundService() {
 		err := app.serviceContainer.GetLoginAppEventConsumer().StartConsuming(
 			common_constant.KAFKA_TOPIC_LAUNCH_APP_ACTION,
 			common_constant.KAFKA_CONSUMER_GROUP_LAUNCH_APP_ACTION,
-			0, // Partition 0, adjust as needed
 		)
 		if err != nil {
 			app.logger.Errorf("LoginAppEventConsumer error: %v", err)

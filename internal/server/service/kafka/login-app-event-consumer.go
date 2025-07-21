@@ -36,7 +36,8 @@ func NewLoginAppEventConsumer(app common_interface.IApp) *LoginAppEventConsumer 
 	}
 }
 
-func (c *LoginAppEventConsumer) StartConsuming(topic string, groupID string, partition int32) error {
+func (c *LoginAppEventConsumer) StartConsuming(topic string, groupID string) error {
+	c.logger.Infof("Starting consumer for topic: %s, groupID: %s, brokers: %v", topic, groupID, c.brokers)
 	reader := kafka.NewReader(kafka.ReaderConfig{
 		Brokers:          c.brokers,
 		Topic:            topic,
@@ -45,11 +46,26 @@ func (c *LoginAppEventConsumer) StartConsuming(topic string, groupID string, par
 		MaxBytes:         10e6, // 10MB
 		ReadBatchTimeout: 10 * time.Second,
 		MaxWait:          10 * time.Second,
-		Partition:        int(partition),
 		QueueCapacity:    100,
+		StartOffset:      kafka.LastOffset,
 	})
 
 	defer reader.Close()
+
+	// go func() {
+	// 	ticker := time.NewTicker(1 * time.Second)
+	// 	defer ticker.Stop()
+	// 	for {
+	// 		select {
+	// 		case <-ticker.C:
+	// 			stats := reader.Stats()
+	// 			c.logger.Infof("Consumer stats - Messages: %d, Bytes: %d, Rebalances: %d",
+	// 				stats.Messages, stats.Bytes, stats.Rebalances)
+	// 		case <-c.ctx.Done():
+	// 			return
+	// 		}
+	// 	}
+	// }()
 
 	for i := 0; i < c.workerCount; i++ {
 		go c.messageWorker()
@@ -63,6 +79,7 @@ func (c *LoginAppEventConsumer) StartConsuming(topic string, groupID string, par
 			return c.ctx.Err()
 		default:
 			msg, err := reader.FetchMessage(c.ctx)
+			c.logger.Info("Fetching message from Kafka")
 			if err != nil {
 				if c.ctx.Err() != nil {
 					c.logger.Infof("%v context cancelled: %v", c.consumerName, c.ctx.Err())
@@ -72,6 +89,9 @@ func (c *LoginAppEventConsumer) StartConsuming(topic string, groupID string, par
 				c.logger.Errorf("%v read message error: %v", c.consumerName, err)
 				continue
 			}
+
+			c.logger.Infof("✅ MESSAGE RECEIVED! Topic: %s, Partition: %d, Offset: %d, Size: %d bytes",
+				msg.Topic, msg.Partition, msg.Offset, len(msg.Value))
 
 			select {
 			case c.messageChan <- msg:
@@ -88,6 +108,7 @@ func (c *LoginAppEventConsumer) StartConsuming(topic string, groupID string, par
 }
 
 func (c *LoginAppEventConsumer) messageWorker() {
+	c.logger.Info("Message worker started")
 	for msg := range c.messageChan {
 		// Process message with error recovery
 		func() {

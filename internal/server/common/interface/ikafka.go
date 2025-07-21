@@ -6,5 +6,5 @@ type IKafkaService interface {
 }
 
 type IKafkaConsumer interface {
-	StartConsuming(topic string, groupID string, partition int32) error
+	StartConsuming(topic string, groupID string) error
 }

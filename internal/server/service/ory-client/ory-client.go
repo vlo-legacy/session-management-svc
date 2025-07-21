@@ -9,14 +9,12 @@ import (
 	common_interface "server/internal/server/common/interface"
 
 	client "github.com/ory/client-go"
-	"github.com/sirupsen/logrus"
 )
 
 type OryClient struct {
 	appConfig           *common_config.AppConfig
 	clientConfiguration *client.Configuration
 	apiClient           *client.APIClient
-	logger              *logrus.Logger
 }
 
 func NewOryClient(app common_interface.IApp) *OryClient {
@@ -32,7 +30,6 @@ func NewOryClient(app common_interface.IApp) *OryClient {
 		appConfig:           appConfig,
 		clientConfiguration: configuration,
 		apiClient:           client.NewAPIClient(configuration),
-		logger:              app.GetLogger(),
 	}
 }
 
@@ -41,7 +38,6 @@ func (c *OryClient) GetAPIClient() *client.APIClient {
 }
 
 func (c *OryClient) ExtendSessionCustom(sessionId string) error {
-	c.logger.Info("Extending session with IDaaa:", sessionId)
 	url := fmt.Sprintf("%s/admin/sessions/%s/extend-custom", c.appConfig.ORYKratosAdminURL, sessionId)
 	reqBody := map[string]string{
 		"extend_by": c.appConfig.SpanSessionExpand,
