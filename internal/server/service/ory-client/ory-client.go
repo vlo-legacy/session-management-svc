@@ -41,6 +41,7 @@ func (c *OryClient) GetAPIClient() *client.APIClient {
 }
 
 func (c *OryClient) ExtendSessionCustom(sessionId string) error {
+	c.logger.Info("Extending session with IDaaa:", sessionId)
 	url := fmt.Sprintf("%s/admin/sessions/%s/extend-custom", c.appConfig.ORYKratosAdminURL, sessionId)
 	reqBody := map[string]string{
 		"extend_by": c.appConfig.SpanSessionExpand,

@@ -24,7 +24,6 @@ func RunServerApp(log *logrus.Logger) (err error) {
 	_ = godotenv.Load(".env")
 
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 
 	app := &ServerApp{
 		cfg: &common_config.AppConfig{
@@ -46,7 +45,17 @@ func RunServerApp(log *logrus.Logger) (err error) {
 
 	app.StartBackgroundService()
 
+	defer app.SetupGracefulShutdown(cancel)
+
 	return app.StartServer()
+}
+
+func (app *ServerApp) SetupGracefulShutdown(cancel context.CancelFunc) {
+	app.logger.Info("Performing final cleanup...")
+	if app.serviceContainer != nil {
+		app.serviceContainer.Cleanup()
+	}
+	cancel()
 }
 
 func (app *ServerApp) InitServiceContainer() {

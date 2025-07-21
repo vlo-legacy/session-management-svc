@@ -111,3 +111,7 @@ func (k *KafkaService) logKafkaError(msg string, args ...interface{}) {
 		}).Errorf("Kafka async write error (channel full): "+msg, args...)
 	}
 }
+
+func (k *KafkaService) Close() error {
+	return k.writer.Close()
+}

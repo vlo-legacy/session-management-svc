@@ -9,10 +9,13 @@ import (
 
 type ServiceContainer struct {
 	app                   common_interface.IApp
-	KafkaService          common_interface.IKafkaService
-	LoginAppEventConsumer common_interface.IKafkaConsumer
-	OryClient             common_interface.IOryClient
-	mu                    sync.Mutex
+	kafkaService          common_interface.IKafkaService
+	loginAppEventConsumer common_interface.IKafkaConsumer
+	oryClient             common_interface.IOryClient
+
+	kafkaOnce                 sync.Once
+	oryClientOnce             sync.Once
+	loginAppEventConsumerOnce sync.Once
 }
 
 func (app *ServerApp) NewServiceContainer() common_interface.IServiceContainer {
@@ -22,28 +25,30 @@ func (app *ServerApp) NewServiceContainer() common_interface.IServiceContainer {
 }
 
 func (sc *ServiceContainer) GetKafkaService() common_interface.IKafkaService {
-	sc.mu.Lock()
-	defer sc.mu.Unlock()
-	if sc.KafkaService == nil {
-		sc.KafkaService = kafka.NewKafkaService(sc.app)
-	}
-	return sc.KafkaService
+	sc.kafkaOnce.Do(func() {
+		sc.kafkaService = kafka.NewKafkaService(sc.app)
+	})
+	return sc.kafkaService
 }
 
 func (sc *ServiceContainer) GetLoginAppEventConsumer() common_interface.IKafkaConsumer {
-	sc.mu.Lock()
-	defer sc.mu.Unlock()
-	if sc.LoginAppEventConsumer == nil {
-		sc.LoginAppEventConsumer = kafka.NewLoginAppEventConsumer(sc.app)
-	}
-	return sc.LoginAppEventConsumer
+	sc.loginAppEventConsumerOnce.Do(func() {
+		sc.loginAppEventConsumer = kafka.NewLoginAppEventConsumer(sc.app)
+	})
+	return sc.loginAppEventConsumer
 }
 
 func (sc *ServiceContainer) GetOryClient() common_interface.IOryClient {
-	sc.mu.Lock()
-	defer sc.mu.Unlock()
-	if sc.OryClient == nil {
-		sc.OryClient = ory_client.NewOryClient(sc.app)
+	sc.oryClientOnce.Do(func() {
+		sc.oryClient = ory_client.NewOryClient(sc.app)
+	})
+	return sc.oryClient
+}
+
+// Add cleanup method to close all connections
+func (s *ServiceContainer) Cleanup() {
+	// Close Kafka service
+	if s.kafkaService != nil {
+		s.kafkaService.Close()
 	}
-	return sc.OryClient
 }
