@@ -5,4 +5,6 @@ type AppConfig struct {
 	KafkaBrokers      []string
 	ORYKratosAdminURL string
 	SpanSessionExpand string
+	RedisHost         string
+	RedisPort         string
 }

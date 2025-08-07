@@ -100,6 +100,13 @@ func (app *ServerApp) LoadConfig() {
 	app.cfg.ORYKratosAdminURL = os.Getenv("ORY_KRATOS_ADMIN_URL")
 	app.cfg.SpanSessionExpand = os.Getenv("SPAN_SESSION_EXPAND")
 	app.cfg.KafkaBrokers = strings.Split(kafkaBrokers, ",")
+	app.cfg.RedisHost = os.Getenv("REDIS_HOST")
+	app.cfg.RedisPort = os.Getenv("REDIS_PORT")
+
+	if app.cfg.RedisHost == "" || app.cfg.RedisPort == "" {
+		app.logger.Fatal("REDIS_HOST and REDIS_PORT environment variables must be set")
+	}
+
 	app.cfg.HTTPPort = os.Getenv("HTTP_PORT")
 	if app.cfg.HTTPPort == "" {
 		app.cfg.HTTPPort = "4437"

@@ -7,4 +7,5 @@ type IKafkaService interface {
 
 type IKafkaConsumer interface {
 	StartConsuming(topic string, groupID string) error
+	Close() error
 }

@@ -48,6 +48,9 @@ func (c *LoginAppEventConsumer) StartConsuming(topic string, groupID string) err
 		MaxWait:          10 * time.Second,
 		QueueCapacity:    100,
 		StartOffset:      kafka.LastOffset,
+		ErrorLogger: kafka.LoggerFunc(func(msg string, args ...interface{}) {
+			c.logger.Errorf("Kafka error: "+msg, args...)
+		}),
 	})
 
 	defer reader.Close()
@@ -108,7 +111,7 @@ func (c *LoginAppEventConsumer) StartConsuming(topic string, groupID string) err
 }
 
 func (c *LoginAppEventConsumer) messageWorker() {
-	c.logger.Info("Message worker started")
+	c.logger.Infof("%v-message worker started", c.consumerName)
 	for msg := range c.messageChan {
 		// Process message with error recovery
 		func() {
@@ -148,4 +151,16 @@ func (c *LoginAppEventConsumer) handler(msg kafka.Message) {
 
 	// response from `ExtendSession`: Session
 	c.logger.Infof("Session extended successfully: %v", launchAppActionDTO.SessionId)
+}
+
+func (c *LoginAppEventConsumer) Close() error {
+	c.logger.Infof("Closing %v consumer", c.consumerName)
+
+	// Close the message channel to stop workers
+	close(c.messageChan)
+	if c.ctx.Err() != nil {
+		return c.ctx.Err()
+	}
+
+	return nil
 }

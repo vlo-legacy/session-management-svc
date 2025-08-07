@@ -19,6 +19,8 @@ type IApp interface {
 type IServiceContainer interface {
 	GetKafkaService() IKafkaService
 	GetLoginAppEventConsumer() IKafkaConsumer
+	GetLogoutAppEventConsumer() IKafkaConsumer
+	GetRedisClient() IRedisClient
 	GetOryClient() IOryClient
 	Cleanup()
 }
