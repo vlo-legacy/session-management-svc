@@ -5,6 +5,7 @@ import (
 	common_constant "server/internal/server/common"
 	common_config "server/internal/server/common/config"
 	common_interface "server/internal/server/common/interface"
+	"sync"
 	"time"
 
 	"github.com/segmentio/kafka-go"
@@ -21,6 +22,7 @@ type LogoutAppEventConsumer struct {
 	messageChan  chan kafka.Message
 	workerCount  int
 	redisClient  common_interface.IRedisClient
+	workerWg     *sync.WaitGroup
 }
 
 func NewLogoutAppEventConsumer(app common_interface.IApp) *LogoutAppEventConsumer {
@@ -34,6 +36,7 @@ func NewLogoutAppEventConsumer(app common_interface.IApp) *LogoutAppEventConsume
 		messageChan:  make(chan kafka.Message, 100),
 		workerCount:  5,
 		redisClient:  app.GetServiceContainer().GetRedisClient(),
+		workerWg:     &sync.WaitGroup{},
 	}
 }
 
@@ -54,7 +57,11 @@ func (c *LogoutAppEventConsumer) StartConsuming(topic string, groupID string) er
 		}),
 	})
 
-	defer reader.Close()
+	defer func() {
+		close(c.messageChan)
+		c.workerWg.Wait()
+		reader.Close()
+	}()
 
 	// go func() {
 	// 	ticker := time.NewTicker(1 * time.Second)
@@ -72,7 +79,8 @@ func (c *LogoutAppEventConsumer) StartConsuming(topic string, groupID string) er
 	// }()
 
 	for i := 0; i < c.workerCount; i++ {
-		go c.messageWorker()
+		c.workerWg.Add(1)
+		go c.messageWorker(reader)
 	}
 
 	for {
@@ -111,9 +119,11 @@ func (c *LogoutAppEventConsumer) StartConsuming(topic string, groupID string) er
 	}
 }
 
-func (c *LogoutAppEventConsumer) messageWorker() {
+func (c *LogoutAppEventConsumer) messageWorker(reader *kafka.Reader) {
+	defer c.workerWg.Done()
 	c.logger.Infof("%v-message worker started", c.consumerName)
 	for msg := range c.messageChan {
+		success := false
 		// Process message with error recovery
 		func() {
 			defer func() {
@@ -122,7 +132,16 @@ func (c *LogoutAppEventConsumer) messageWorker() {
 				}
 			}()
 			c.handler(msg)
+			success = true
 		}()
+
+		if success {
+			if err := reader.CommitMessages(c.ctx, msg); err != nil {
+				c.logger.Errorf("%v commit message-%v error: %v", c.consumerName, msg.Key, err)
+			}
+		} else {
+			c.logger.Warnf("%v-message processing failed for key: %s, value: %s", c.consumerName, msg.Key, string(msg.Value))
+		}
 	}
 }
 

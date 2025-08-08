@@ -9,18 +9,20 @@ import (
 )
 
 type ServiceContainer struct {
-	app                    common_interface.IApp
-	kafkaService           common_interface.IKafkaService
-	loginAppEventConsumer  common_interface.IKafkaConsumer
-	logoutAppEventConsumer common_interface.IKafkaConsumer
-	oryClient              common_interface.IOryClient
-	redisClient            common_interface.IRedisClient
+	app                        common_interface.IApp
+	kafkaService               common_interface.IKafkaService
+	loginAppEventConsumer      common_interface.IKafkaConsumer
+	logoutAppEventConsumer     common_interface.IKafkaConsumer
+	deleteAccountEventConsumer common_interface.IKafkaConsumer
+	oryClient                  common_interface.IOryClient
+	redisClient                common_interface.IRedisClient
 
-	kafkaOnce                  sync.Once
-	oryClientOnce              sync.Once
-	loginAppEventConsumerOnce  sync.Once
-	logoutAppEventConsumerOnce sync.Once
-	redisOnce                  sync.Once
+	kafkaOnce                      sync.Once
+	oryClientOnce                  sync.Once
+	loginAppEventConsumerOnce      sync.Once
+	logoutAppEventConsumerOnce     sync.Once
+	redisOnce                      sync.Once
+	deleteAccountEventConsumerOnce sync.Once
 }
 
 func (app *ServerApp) NewServiceContainer() common_interface.IServiceContainer {
@@ -57,6 +59,13 @@ func (sc *ServiceContainer) GetLogoutAppEventConsumer() common_interface.IKafkaC
 	return sc.logoutAppEventConsumer
 }
 
+func (sc *ServiceContainer) GetDeleteAccountEventConsumer() common_interface.IKafkaConsumer {
+	sc.deleteAccountEventConsumerOnce.Do(func() {
+		sc.deleteAccountEventConsumer = kafka.NewDeleteAccountEventConsumer(sc.app)
+	})
+	return sc.deleteAccountEventConsumer
+}
+
 func (sc *ServiceContainer) GetOryClient() common_interface.IOryClient {
 	sc.oryClientOnce.Do(func() {
 		sc.oryClient = ory_client.NewOryClient(sc.app)
@@ -77,6 +86,10 @@ func (s *ServiceContainer) Cleanup() {
 
 	if s.logoutAppEventConsumer != nil {
 		s.logoutAppEventConsumer.Close()
+	}
+
+	if s.deleteAccountEventConsumer != nil {
+		s.deleteAccountEventConsumer.Close()
 	}
 
 	if s.redisClient != nil {

@@ -6,6 +6,7 @@ import (
 	common_config "server/internal/server/common/config"
 	common_dto_api "server/internal/server/common/dto/api"
 	common_interface "server/internal/server/common/interface"
+	"sync"
 	"time"
 
 	"github.com/segmentio/kafka-go"
@@ -21,6 +22,7 @@ type LoginAppEventConsumer struct {
 	app          common_interface.IApp
 	messageChan  chan kafka.Message
 	workerCount  int
+	workerWg     *sync.WaitGroup
 }
 
 func NewLoginAppEventConsumer(app common_interface.IApp) *LoginAppEventConsumer {
@@ -33,6 +35,7 @@ func NewLoginAppEventConsumer(app common_interface.IApp) *LoginAppEventConsumer 
 		app:          app,
 		messageChan:  make(chan kafka.Message, 100),
 		workerCount:  5,
+		workerWg:     &sync.WaitGroup{},
 	}
 }
 
@@ -53,7 +56,11 @@ func (c *LoginAppEventConsumer) StartConsuming(topic string, groupID string) err
 		}),
 	})
 
-	defer reader.Close()
+	defer func() {
+		close(c.messageChan)
+		c.workerWg.Wait()
+		reader.Close()
+	}()
 
 	// go func() {
 	// 	ticker := time.NewTicker(1 * time.Second)
@@ -71,7 +78,8 @@ func (c *LoginAppEventConsumer) StartConsuming(topic string, groupID string) err
 	// }()
 
 	for i := 0; i < c.workerCount; i++ {
-		go c.messageWorker()
+		c.workerWg.Add(1)
+		go c.messageWorker(reader)
 	}
 
 	for {
@@ -110,9 +118,11 @@ func (c *LoginAppEventConsumer) StartConsuming(topic string, groupID string) err
 	}
 }
 
-func (c *LoginAppEventConsumer) messageWorker() {
+func (c *LoginAppEventConsumer) messageWorker(reader *kafka.Reader) {
+	defer c.workerWg.Done()
 	c.logger.Infof("%v-message worker started", c.consumerName)
 	for msg := range c.messageChan {
+		success := false
 		// Process message with error recovery
 		func() {
 			defer func() {
@@ -121,7 +131,16 @@ func (c *LoginAppEventConsumer) messageWorker() {
 				}
 			}()
 			c.handler(msg)
+			success = true
 		}()
+
+		if success {
+			if err := reader.CommitMessages(c.ctx, msg); err != nil {
+				c.logger.Errorf("%v commit message-%v error: %v", c.consumerName, msg.Key, err)
+			}
+		} else {
+			c.logger.Warnf("%v-message processing failed for key: %s, value: %s", c.consumerName, msg.Key, string(msg.Value))
+		}
 	}
 }
 

@@ -20,6 +20,7 @@ type IServiceContainer interface {
 	GetKafkaService() IKafkaService
 	GetLoginAppEventConsumer() IKafkaConsumer
 	GetLogoutAppEventConsumer() IKafkaConsumer
+	GetDeleteAccountEventConsumer() IKafkaConsumer
 	GetRedisClient() IRedisClient
 	GetOryClient() IOryClient
 	Cleanup()
