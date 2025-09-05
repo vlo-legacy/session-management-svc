@@ -2,9 +2,11 @@ package server
 
 import (
 	"context"
+	"log"
 	"os"
 	common_config "server/internal/server/common/config"
 	common_interface "server/internal/server/common/interface"
+	"strconv"
 	"strings"
 
 	"github.com/joho/godotenv"
@@ -102,6 +104,20 @@ func (app *ServerApp) LoadConfig() {
 	app.cfg.KafkaBrokers = strings.Split(kafkaBrokers, ",")
 	app.cfg.RedisHost = os.Getenv("REDIS_HOST")
 	app.cfg.RedisPort = os.Getenv("REDIS_PORT")
+	app.cfg.RedisPassword = os.Getenv("REDIS_PASSWORD")
+
+	redisDB := os.Getenv("REDIS_DB")
+	if redisDB != "" {
+		redisDBInt, err := strconv.Atoi(redisDB)
+		if err != nil {
+			log.Fatal("Invalid REDIS_DB value, must be an integer")
+		}
+		app.cfg.RedisDB = redisDBInt
+	} else {
+		app.cfg.RedisDB = 0 // default DB
+	}
+
+	app.cfg.RedisClusterMode = strings.ToLower(os.Getenv("REDIS_CLUSTER_MODE")) == "true"
 
 	if app.cfg.RedisHost == "" || app.cfg.RedisPort == "" {
 		app.logger.Fatal("REDIS_HOST and REDIS_PORT environment variables must be set")

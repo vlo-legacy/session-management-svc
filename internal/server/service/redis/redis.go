@@ -7,20 +7,29 @@ import (
 	common_interface "server/internal/server/common/interface"
 	"time"
 
-	"github.com/go-redis/redis/v8"
+	"github.com/redis/go-redis/v9"
 )
 
 type RedisClient struct {
 	appConfig *common_config.AppConfig
-	client    *redis.Client
+	client    redis.UniversalClient
 	ctx       context.Context
 }
 
 func NewRedisClient(iapp common_interface.IApp) *RedisClient {
 	appConfig := iapp.GetConfig()
-	client := redis.NewClient(&redis.Options{
-		Addr: appConfig.RedisHost + ":" + appConfig.RedisPort,
-	})
+	var client redis.UniversalClient
+	if appConfig.RedisClusterMode {
+		client = redis.NewClusterClient(&redis.ClusterOptions{
+			Addrs: []string{appConfig.RedisHost + ":" + appConfig.RedisPort},
+		})
+	} else {
+		client = redis.NewClient(&redis.Options{
+			Addr:     appConfig.RedisHost + ":" + appConfig.RedisPort,
+			Password: appConfig.RedisPassword,
+			DB:       appConfig.RedisDB,
+		})
+	}
 
 	pingResult, pingErr := client.Ping(iapp.GetContext()).Result()
 	fmt.Printf("Redis ping result: %v, error: %v\n", pingResult, pingErr)

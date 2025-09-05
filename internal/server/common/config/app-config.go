@@ -7,4 +7,7 @@ type AppConfig struct {
 	SpanSessionExpand string
 	RedisHost         string
 	RedisPort         string
+	RedisPassword     string
+	RedisDB           int
+	RedisClusterMode  bool
 }
