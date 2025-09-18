@@ -123,40 +123,41 @@ func (c *LogoutAppEventConsumer) messageWorker(reader *kafka.Reader) {
 	defer c.workerWg.Done()
 	c.logger.Infof("%v-message worker started", c.consumerName)
 	for msg := range c.messageChan {
-		success := false
+		startTime := time.Now()
 		// Process message with error recovery
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
 					c.logger.Errorf("Message processing panic recovered: %v", r)
+					c.logger.Warnf("%v-message processing failed for key: %s, value: %s", c.consumerName, msg.Key, string(msg.Value))
 				}
 			}()
-			c.handler(msg)
-			success = true
-		}()
-
-		if success {
-			if err := reader.CommitMessages(c.ctx, msg); err != nil {
-				c.logger.Errorf("%v commit message-%v error: %v", c.consumerName, msg.Key, err)
+			if err := c.handler(msg); err != nil {
+				c.logger.Errorf("%v-message processing error for key: %s, value: %s, error: %v", c.consumerName, msg.Key, string(msg.Value), err)
+			} else {
+				if err = reader.CommitMessages(c.ctx, msg); err != nil {
+					c.logger.Errorf("%v commit message-%v error: %v", c.consumerName, msg.Key, err)
+				}
 			}
-		} else {
-			c.logger.Warnf("%v-message processing failed for key: %s, value: %s", c.consumerName, msg.Key, string(msg.Value))
-		}
+		}()
+		c.logger.Infof("%v-message processed in %v", c.consumerName, time.Since(startTime))
 	}
 }
 
-func (c *LogoutAppEventConsumer) handler(msg kafka.Message) {
+func (c *LogoutAppEventConsumer) handler(msg kafka.Message) error {
 	sessionToken := string(msg.Key)
 	c.logger.Infof("Processing logout event for session token: %s", sessionToken)
 
 	deleted, err := c.redisClient.Delete(common_constant.VLO_SESSION_TOKEN_KEY_PREFIX + sessionToken)
 	if err != nil {
 		c.logger.Errorf("Failed to delete session token %v from Redis: %v", sessionToken, err)
+		return err
 	} else if deleted == 0 {
 		c.logger.Warnf("Session token not found in Redis: %s", sessionToken)
 	} else {
 		c.logger.Infof("Session token deleted from Redis: %s", sessionToken)
 	}
+	return nil
 }
 
 func (c *LogoutAppEventConsumer) Close() error {

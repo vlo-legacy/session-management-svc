@@ -3,6 +3,7 @@ package kafka
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	common_config "server/internal/server/common/config"
 	common_dto_api "server/internal/server/common/dto/api"
 	common_interface "server/internal/server/common/interface"
@@ -122,39 +123,36 @@ func (c *LoginAppEventConsumer) messageWorker(reader *kafka.Reader) {
 	defer c.workerWg.Done()
 	c.logger.Infof("%v-message worker started", c.consumerName)
 	for msg := range c.messageChan {
-		success := false
 		// Process message with error recovery
+		startTime := time.Now()
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
 					c.logger.Errorf("Message processing panic recovered: %v", r)
+					c.logger.Warnf("%v-message processing failed for key: %s, value: %s", c.consumerName, msg.Key, string(msg.Value))
 				}
 			}()
-			c.handler(msg)
-			success = true
-		}()
-
-		if success {
-			if err := reader.CommitMessages(c.ctx, msg); err != nil {
-				c.logger.Errorf("%v commit message-%v error: %v", c.consumerName, msg.Key, err)
+			if err := c.handler(msg); err != nil {
+				c.logger.Errorf("%v-message processing error for key: %s, value: %s, error: %v", c.consumerName, msg.Key, string(msg.Value), err)
+			} else {
+				if err = reader.CommitMessages(c.ctx, msg); err != nil {
+					c.logger.Errorf("%v commit message-%v error: %v", c.consumerName, msg.Key, err)
+				}
 			}
-		} else {
-			c.logger.Warnf("%v-message processing failed for key: %s, value: %s", c.consumerName, msg.Key, string(msg.Value))
-		}
+		}()
+		c.logger.Infof("%v-message processed in %v", c.consumerName, time.Since(startTime))
 	}
 }
 
-func (c *LoginAppEventConsumer) handler(msg kafka.Message) {
+func (c *LoginAppEventConsumer) handler(msg kafka.Message) error {
 	var launchAppActionDTO common_dto_api.LaunchAppActionDTO
 	if err := json.Unmarshal(msg.Value, &launchAppActionDTO); err != nil {
-		c.logger.Errorf("Failed to decode message: %v", err)
-		return
+		return err
 	}
 
 	// Add validation
 	if launchAppActionDTO.SessionId == "" || launchAppActionDTO.IdentityId == "" {
-		c.logger.Errorf("Invalid message: missing SessionId or IdentityId")
-		return
+		return errors.New("invalid message: missing SessionId or IdentityId")
 	}
 
 	oryClient := c.app.GetServiceContainer().GetOryClient()
@@ -165,11 +163,13 @@ func (c *LoginAppEventConsumer) handler(msg kafka.Message) {
 			"sessionId": launchAppActionDTO.SessionId,
 			"error":     err.Error(),
 		}).Errorf("Error when calling ExpandSessionCustom: %v", err)
-		return
+		return err
 	}
 
 	// response from `ExtendSession`: Session
 	c.logger.Infof("Session extended successfully: %v", launchAppActionDTO.SessionId)
+
+	return nil
 }
 
 func (c *LoginAppEventConsumer) Close() error {
