@@ -121,35 +121,31 @@ func (c *DeleteAccountEventConsumer) messageWorker(reader *kafka.Reader) {
 	defer c.workerWg.Done()
 	c.logger.Infof("%v-message worker started", c.consumerName)
 	for msg := range c.messageChan {
-		success := false
 		// Process message with error recovery
+		startTime := time.Now()
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
 					c.logger.Errorf("Message processing panic recovered: %v", r)
+					c.logger.Warnf("%v-message processing failed for key: %s, value: %s", c.consumerName, msg.Key, string(msg.Value))
 				}
 			}()
-			c.handler(msg)
-			success = true
-		}()
-
-		if success {
-			if err := reader.CommitMessages(c.ctx, msg); err != nil {
-				c.logger.Errorf("%v commit message-%v error: %v", c.consumerName, msg.Key, err)
+			if err := c.handler(msg); err != nil {
+				c.logger.Errorf("%v-message processing error for key: %s, value: %s, error: %v", c.consumerName, msg.Key, string(msg.Value), err)
+			} else {
+				if err := reader.CommitMessages(c.ctx, msg); err != nil {
+					c.logger.Errorf("%v commit message-%v error: %v", c.consumerName, msg.Key, err)
+				}
 			}
-		} else {
-			// log detail message key and consumer error
-			c.logger.Warnf("%v-message processing failed for key: %s, value: %s", c.consumerName, msg.Key, string(msg.Value))
-		}
-
+		}()
+		c.logger.Infof("%v-message processed in %v", c.consumerName, time.Since(startTime))
 	}
 }
 
-func (c *DeleteAccountEventConsumer) handler(msg kafka.Message) {
+func (c *DeleteAccountEventConsumer) handler(msg kafka.Message) error {
 	var deleteAccountEventDTO common_dto_kafka.DeleteAccountEventDTO
 	if err := json.Unmarshal(msg.Value, &deleteAccountEventDTO); err != nil {
-		c.logger.Errorf("Failed to unmarshal delete account event DTO: %v", err)
-		return
+		return err
 	}
 
 	c.logger.Infof("Processing logout event for session token: %s", deleteAccountEventDTO.SessionToken)
@@ -157,11 +153,14 @@ func (c *DeleteAccountEventConsumer) handler(msg kafka.Message) {
 	deleted, err := c.redisClient.Delete(common_constant.VLO_SESSION_TOKEN_KEY_PREFIX + deleteAccountEventDTO.SessionToken)
 	if err != nil {
 		c.logger.Errorf("Failed to delete session token %v from Redis: %v", deleteAccountEventDTO.SessionToken, err)
+		return err
 	} else if deleted == 0 {
 		c.logger.Warnf("Session token not found in Redis: %s", deleteAccountEventDTO.SessionToken)
 	} else {
 		c.logger.Infof("Session token deleted from Redis: %s", deleteAccountEventDTO.SessionToken)
 	}
+
+	return nil
 }
 
 func (c *DeleteAccountEventConsumer) Close() error {
